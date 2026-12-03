@@ -15,6 +15,7 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { withOutletScope, withTenantScope } from "@/lib/repositories/tenant-scope";
 import type { OrderCreateInput } from "@/lib/validation/order";
 
+import { publishOrderChanged } from "./live-updates";
 import {
   buildOrderLine,
   OrderPricingError,
@@ -171,6 +172,11 @@ export async function placeGuestOrder(
         "This order request was already used with different items.",
       );
     }
+    await publishOrderChanged({
+      tenantId: table.tenantId.toString(),
+      outletId: table.outletId.toString(),
+      orderId: existingOrder._id.toString(),
+    });
     return {
       created: false,
       data: getReply({ ...existingOrder, trackingToken }),
@@ -310,6 +316,11 @@ export async function placeGuestOrder(
   try {
     const order = new Order(record);
     await order.save();
+    await publishOrderChanged({
+      tenantId: table.tenantId.toString(),
+      outletId: table.outletId.toString(),
+      orderId: order._id.toString(),
+    });
     return {
       created: true,
       data: getReply({ ...order.toObject(), trackingToken }),
@@ -329,6 +340,11 @@ export async function placeGuestOrder(
         "This order request was already used with different items.",
       );
     }
+    await publishOrderChanged({
+      tenantId: table.tenantId.toString(),
+      outletId: table.outletId.toString(),
+      orderId: concurrentOrder._id.toString(),
+    });
     return {
       created: false,
       data: getReply({ ...concurrentOrder, trackingToken }),

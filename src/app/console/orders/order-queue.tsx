@@ -93,13 +93,33 @@ export default function OrderQueue() {
   }, [selectedOutletId]);
 
   useEffect(() => {
+    const query = selectedOutletId
+      ? `?outletId=${encodeURIComponent(selectedOutletId)}`
+      : "";
+    const eventSource = new EventSource(
+      `/api/v1/staff/orders/stream${query}`,
+    );
+    eventSource.onopen = () => {
+      void loadOrders();
+    };
+    eventSource.onmessage = () => {
+      void loadOrders();
+    };
+    const onFocus = () => {
+      void loadOrders();
+    };
+    window.addEventListener("focus", onFocus);
     void Promise.resolve().then(loadOrders);
     const interval = setInterval(() => {
       void loadOrders();
     }, 15000);
 
-    return () => clearInterval(interval);
-  }, [loadOrders]);
+    return () => {
+      eventSource.close();
+      window.removeEventListener("focus", onFocus);
+      clearInterval(interval);
+    };
+  }, [loadOrders, selectedOutletId]);
 
   async function updateOrder(orderId: string, status: OrderStatus) {
     setUpdatingOrderId(orderId);
@@ -164,7 +184,7 @@ export default function OrderQueue() {
                 Active orders
               </h2>
               <p className="mt-2 text-sm text-muted">
-                The queue refreshes automatically every 15 seconds.
+                Orders update live, with automatic refresh as a fallback.
               </p>
             </div>
 

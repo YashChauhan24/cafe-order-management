@@ -34,6 +34,14 @@ export default function OrderTracking({
   useEffect(() => {
     let active = true;
     let interval: ReturnType<typeof setInterval> | undefined;
+    let eventSource: EventSource | undefined;
+
+    function stopUpdates() {
+      if (interval) {
+        clearInterval(interval);
+      }
+      eventSource?.close();
+    }
 
     async function loadOrder() {
       try {
@@ -47,6 +55,7 @@ export default function OrderTracking({
           if (active) {
             setNotFound(true);
           }
+          stopUpdates();
           return;
         }
         if (!response.ok) {
@@ -67,9 +76,7 @@ export default function OrderTracking({
           parsed.data.status === "served" ||
           parsed.data.status === "cancelled"
         ) {
-          if (interval) {
-            clearInterval(interval);
-          }
+          stopUpdates();
         }
       } catch (loadError) {
         if (active) {
@@ -83,17 +90,35 @@ export default function OrderTracking({
     }
 
     if (token) {
+      eventSource = new EventSource(
+        `/api/public/orders/${encodeURIComponent(
+          orderId,
+        )}/events?token=${encodeURIComponent(token)}`,
+      );
+      eventSource.onopen = () => {
+        void loadOrder();
+      };
+      eventSource.onmessage = () => {
+        void loadOrder();
+      };
+      const onFocus = () => {
+        void loadOrder();
+      };
+      window.addEventListener("focus", onFocus);
       void loadOrder();
       interval = setInterval(() => {
         void loadOrder();
       }, 15000);
+      return () => {
+        active = false;
+        window.removeEventListener("focus", onFocus);
+        stopUpdates();
+      };
     }
 
     return () => {
       active = false;
-      if (interval) {
-        clearInterval(interval);
-      }
+      stopUpdates();
     };
   }, [orderId, token]);
 
@@ -180,7 +205,7 @@ export default function OrderTracking({
           </ol>
           {!finalStatus && (
             <p className="mt-5 border-t border-border pt-4 text-xs text-muted">
-              This page refreshes automatically.
+              Status updates live; automatic refresh covers connection drops.
             </p>
           )}
         </section>

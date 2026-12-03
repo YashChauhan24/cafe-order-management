@@ -3,6 +3,7 @@ import { Types } from "mongoose";
 import { authorizeConsoleRequest } from "@/lib/auth/authorization";
 import { isSameOrigin } from "@/lib/auth/origin";
 import { Order } from "@/lib/models/order";
+import { publishOrderChanged } from "@/lib/orders/live-updates";
 import { getAllowedPreviousStatuses } from "@/lib/orders/status";
 import { withTenantScope } from "@/lib/repositories/tenant-scope";
 import { objectIdSchema } from "@/lib/validation/menu";
@@ -70,7 +71,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     },
     { new: true, runValidators: true },
   )
-    .select("_id status updatedAt")
+    .select("_id outletId status updatedAt")
     .lean()
     .exec();
 
@@ -91,6 +92,12 @@ export async function PATCH(request: Request, { params }: RouteContext) {
   if (!(order.updatedAt instanceof Date)) {
     throw new Error("Order update timestamp is missing");
   }
+
+  await publishOrderChanged({
+    tenantId: staff.tenantId.toString(),
+    outletId: order.outletId.toString(),
+    orderId: order._id.toString(),
+  });
 
   const result = staffOrderStatusUpdateResponseSchema.safeParse({
     orderId: order._id.toString(),
