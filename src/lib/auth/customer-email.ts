@@ -22,6 +22,33 @@ function getResendConfig(): ResendConfig {
   return { apiKey, from };
 }
 
+async function getResendErrorCode(
+  response: Response,
+): Promise<string | undefined> {
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return undefined;
+    }
+    throw error;
+  }
+
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return undefined;
+  }
+
+  const code =
+    "name" in body && typeof body.name === "string"
+      ? body.name
+      : "code" in body && typeof body.code === "string"
+        ? body.code
+        : undefined;
+
+  return code && /^[a-zA-Z0-9_-]{1,64}$/.test(code) ? code : undefined;
+}
+
 function getCustomerEmailConfig(): CustomerEmailConfig {
   const resendConfig = getResendConfig();
   const configuredBaseUrl = process.env.APP_BASE_URL?.trim();
@@ -90,8 +117,9 @@ export async function sendCustomerVerificationEmail(
   }
 
   if (!response.ok) {
+    const errorCode = await getResendErrorCode(response);
     throw new EmailDeliveryError(
-      `Customer verification email failed with status ${response.status}`,
+      `Customer verification email failed with status ${response.status}${errorCode ? ` (${errorCode})` : ""}`,
     );
   }
 }
@@ -125,8 +153,9 @@ export async function sendOwnerLoginCodeEmail(
   }
 
   if (!response.ok) {
+    const errorCode = await getResendErrorCode(response);
     throw new EmailDeliveryError(
-      `Owner sign-in code email failed with status ${response.status}`,
+      `Owner sign-in code email failed with status ${response.status}${errorCode ? ` (${errorCode})` : ""}`,
     );
   }
 }

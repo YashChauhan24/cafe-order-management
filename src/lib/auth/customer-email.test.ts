@@ -116,4 +116,28 @@ describe("owner sign-in email delivery", () => {
       sendOwnerLoginCodeEmail("owner@example.com", "123456"),
     ).rejects.toThrow("Owner sign-in code email failed with status 401");
   });
+
+  it("includes only the provider error code for rejected owner-code delivery", async () => {
+    process.env.RESEND_API_KEY = "test-resend-key";
+    process.env.RESEND_FROM_EMAIL = "Cafe Ops <noreply@example.com>";
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValue(
+        Response.json(
+          {
+            name: "restricted_api_key",
+            message: "Sensitive provider details are not logged",
+          },
+          { status: 403 },
+        ),
+      ),
+    );
+
+    await expect(
+      sendOwnerLoginCodeEmail("owner@example.com", "123456"),
+    ).rejects.toThrow(
+      "Owner sign-in code email failed with status 403 (restricted_api_key)",
+    );
+  });
 });

@@ -52,6 +52,17 @@ staffUserSchema.index(
   },
 );
 
+staffUserSchema.index(
+  { email: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      email: { $type: "string" },
+      role: { $in: ["owner", "manager"] },
+    },
+  },
+);
+
 export const StaffUser =
   (models.StaffUser as Model<StaffUserRecord> | undefined) ??
   model<StaffUserRecord>("StaffUser", staffUserSchema);

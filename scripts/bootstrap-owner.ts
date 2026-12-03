@@ -32,6 +32,16 @@ async function bootstrapOwner(): Promise<void> {
 
   const passwordHash = await hashPassword(ownerPassword);
   await mongoose.connect(mongoUri);
+  const existingOwner = await StaffUser.exists({
+    email: ownerEmail,
+    role: { $in: ["owner", "manager"] },
+  });
+  if (existingOwner) {
+    throw new Error(
+      "BOOTSTRAP_OWNER_EMAIL already belongs to an owner or manager account",
+    );
+  }
+
   const tenantSlug = await generateUniqueCafeSlug(tenantName, async (slug) =>
     Boolean(await Tenant.exists({ slug })),
   );

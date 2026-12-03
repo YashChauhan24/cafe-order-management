@@ -6,7 +6,31 @@ import { useRouter } from "next/navigation";
 type LoginResponse = {
   challengeId?: string;
   error?: string;
+  publicKey?: string;
 };
+
+function decodeBase64Url(value: string): Uint8Array<ArrayBuffer> {
+  if (!/^[A-Za-z0-9_-]+$/.test(value)) {
+    throw new Error("Secure sign-in is temporarily unavailable.");
+  }
+
+  const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(base64 + "=".repeat((4 - (base64.length % 4)) % 4));
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
+}
+
+function encodeBase64Url(value: ArrayBuffer): string {
+  const bytes = new Uint8Array(value);
+  let binary = "";
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
 
 async function readResponse(response: Response): Promise<LoginResponse> {
   try {
@@ -24,15 +48,69 @@ async function readResponse(response: Response): Promise<LoginResponse> {
         "error" in body && typeof body.error === "string"
           ? body.error
           : undefined,
+      publicKey:
+        "publicKey" in body && typeof body.publicKey === "string"
+          ? body.publicKey
+          : undefined,
     };
   } catch {
     return {};
   }
 }
 
+async function encryptOwnerSecret(
+  secret: string,
+): Promise<{ encryptedKey: string; iv: string; ciphertext: string }> {
+  const keyResponse = await fetch("/api/v1/auth/owner/encryption-key", {
+    cache: "no-store",
+  });
+  const keyResult = await readResponse(keyResponse);
+  if (!keyResponse.ok || !keyResult.publicKey) {
+    throw new Error(
+      keyResult.error ?? "Secure sign-in is temporarily unavailable.",
+    );
+  }
+
+  const publicKey = await crypto.subtle.importKey(
+    "spki",
+    decodeBase64Url(keyResult.publicKey),
+    { name: "RSA-OAEP", hash: "SHA-256" },
+    false,
+    ["encrypt"],
+  );
+  const rawKey = crypto.getRandomValues(new Uint8Array(32));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  try {
+    const aesKey = await crypto.subtle.importKey(
+      "raw",
+      rawKey,
+      { name: "AES-GCM" },
+      true,
+      ["encrypt"],
+    );
+    const ciphertext = await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv },
+      aesKey,
+      new TextEncoder().encode(secret),
+    );
+    const encryptedKey = await crypto.subtle.encrypt(
+      { name: "RSA-OAEP" },
+      publicKey,
+      rawKey,
+    );
+
+    return {
+      encryptedKey: encodeBase64Url(encryptedKey),
+      iv: encodeBase64Url(iv.buffer),
+      ciphertext: encodeBase64Url(ciphertext),
+    };
+  } finally {
+    rawKey.fill(0);
+  }
+}
+
 export default function LoginForm() {
   const router = useRouter();
-  const [tenantSlug, setTenantSlug] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -46,6 +124,12 @@ export default function LoginForm() {
     setIsSubmitting(true);
 
     try {
+      const encryptedSecret = await encryptOwnerSecret(
+        challengeId ? code : password,
+      );
+      const body = challengeId
+        ? { challengeId, encryptedCode: encryptedSecret }
+        : { email, encryptedPassword: encryptedSecret };
       const response = await fetch(
         challengeId
           ? "/api/v1/auth/owner/verify-otp"
@@ -53,11 +137,7 @@ export default function LoginForm() {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(
-            challengeId
-              ? { tenantSlug, challengeId, code }
-              : { tenantSlug, email, password },
-          ),
+          body: JSON.stringify(body),
         },
       );
       const result = await readResponse(response);
@@ -99,17 +179,6 @@ export default function LoginForm() {
       {!challengeId ? (
         <>
           <label className="block space-y-2 text-sm font-medium">
-            Cafe ID
-            <input
-              autoComplete="organization"
-              className="w-full rounded-lg border border-border bg-background px-3 py-2.5 font-normal outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-              maxLength={80}
-              onChange={(event) => setTenantSlug(event.target.value)}
-              required
-              value={tenantSlug}
-            />
-          </label>
-          <label className="block space-y-2 text-sm font-medium">
             Email
             <input
               autoComplete="username"
@@ -126,6 +195,7 @@ export default function LoginForm() {
             <input
               autoComplete="current-password"
               className="w-full rounded-lg border border-border bg-background px-3 py-2.5 font-normal outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+              maxLength={1024}
               onChange={(event) => setPassword(event.target.value)}
               required
               type="password"

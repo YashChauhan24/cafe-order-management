@@ -9,6 +9,12 @@ import {
   REFRESH_TOKEN_TTL_SECONDS,
 } from "@/lib/auth/constants";
 import { AuthHttpError } from "@/lib/auth/errors";
+import {
+  decryptOwnerLoginSecret,
+  InvalidOwnerLoginSecretError,
+  OwnerLoginCryptoConfigError,
+  ownerLoginSecretEnvelopeSchema,
+} from "@/lib/auth/owner-login-crypto";
 import { isSameOrigin } from "@/lib/auth/origin";
 import { consumeOtpLimit } from "@/lib/auth/rate-limit";
 import { setConsoleCookies } from "@/lib/auth/cookies";
@@ -21,9 +27,8 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { withTenantScope } from "@/lib/repositories/tenant-scope";
 
 const requestSchema = z.object({
-  tenantSlug: z.string().trim().toLowerCase().min(1).max(80),
   challengeId: z.string().min(32).max(128),
-  code: z.string().regex(/^\d{6}$/),
+  encryptedCode: ownerLoginSecretEnvelopeSchema,
 });
 
 function errorResponse(error: unknown): Response {
@@ -36,6 +41,21 @@ function errorResponse(error: unknown): Response {
     return Response.json(
       { error: error.message },
       { status: error.status, headers },
+    );
+  }
+
+  if (error instanceof InvalidOwnerLoginSecretError) {
+    return Response.json(
+      { error: "Invalid encrypted verification code" },
+      { status: 400 },
+    );
+  }
+
+  if (error instanceof OwnerLoginCryptoConfigError) {
+    console.error("Owner login encryption key is unavailable.");
+    return Response.json(
+      { error: "Secure sign-in is temporarily unavailable." },
+      { status: 503 },
     );
   }
 
@@ -70,26 +90,19 @@ export async function POST(request: Request) {
     });
   }
 
-  const { tenantSlug, challengeId, code } = parsed.data;
+  const { challengeId, encryptedCode } = parsed.data;
 
   try {
     await consumeOtpLimit("verify", challengeId);
-    await connectToDatabase();
-
-    const tenant = await Tenant.findOne({
-      slug: tenantSlug,
-      status: "active",
-    })
-      .select("_id")
-      .lean()
-      .exec();
-    if (!tenant) {
-      throw new AuthHttpError(401, "Invalid or expired sign-in code");
+    const code = decryptOwnerLoginSecret(encryptedCode);
+    if (!/^\d{6}$/.test(code)) {
+      throw new InvalidOwnerLoginSecretError();
     }
+
+    await connectToDatabase();
 
     const now = new Date();
     const challenge = await OtpRequest.findOne({
-      tenantId: tenant._id,
       challengeId,
       purpose: "owner_login",
       consumedAt: null,
@@ -100,6 +113,17 @@ export async function POST(request: Request) {
       .exec();
 
     if (!challenge) {
+      throw new AuthHttpError(401, "Invalid or expired sign-in code");
+    }
+
+    const tenant = await Tenant.findOne({
+      _id: challenge.tenantId,
+      status: "active",
+    })
+      .select("_id")
+      .lean()
+      .exec();
+    if (!tenant) {
       throw new AuthHttpError(401, "Invalid or expired sign-in code");
     }
 

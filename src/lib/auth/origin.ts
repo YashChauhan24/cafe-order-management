@@ -1,9 +1,4 @@
 export function isSameOrigin(request: Request): boolean {
-  const origin = request.headers.get("origin");
-  if (!origin) {
-    return true;
-  }
-
   try {
     const requestUrl = new URL(request.url);
     const host =
@@ -19,6 +14,15 @@ export function isSameOrigin(request: Request): boolean {
 
     if (protocol !== "http:" && protocol !== "https:") {
       return false;
+    }
+
+    if (process.env.NODE_ENV === "production" && protocol !== "https:") {
+      return false;
+    }
+
+    const origin = request.headers.get("origin");
+    if (!origin) {
+      return true;
     }
 
     const requestOrigin = host

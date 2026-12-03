@@ -49,6 +49,23 @@ code sent to the registered email through Resend. Set `AUTH_JWT_SECRET` to at
 least 32 random bytes; it is also used for customer sessions and
 verification-token hashing. Configure `RESEND_API_KEY` and
 `RESEND_FROM_EMAIL` in `.env.local` with a verified sender.
+Owner passwords are verified against Argon2 hashes. Production authentication
+requests require HTTPS; local development may use localhost over HTTP.
+Owner and manager email addresses must be unique across cafes. The owner login
+resolves the cafe from the registered email and does not ask for a Cafe ID.
+Resolve any existing duplicate owner/manager emails before deploying the
+unique email index.
+The browser encrypts the password and email verification code with AES-GCM,
+wrapping the per-request key with RSA-OAEP; the server decrypts them using
+`OWNER_LOGIN_PRIVATE_KEY_BASE64`. This does not hide values from the browser
+itself or replace HTTPS.
+
+Generate a 3072-bit RSA private key locally and copy the base64 output into
+`OWNER_LOGIN_PRIVATE_KEY_BASE64` in `.env.local` (never commit or share it):
+
+```sh
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 | base64 | tr -d '\n'
+```
 
 To create the first tenant, its main outlet, and its owner account:
 
@@ -61,9 +78,10 @@ To create the first tenant, its main outlet, and its owner account:
 
 The backend generates a unique, URL-safe Cafe ID from the cafe name and appends
 a number if that slug is already taken. It prints the generated ID after
-creation; use it at `/console/login`. This Cafe ID is a stable slug, not a
-MongoDB ObjectId. ObjectIds remain internal database identifiers. The
-bootstrap command reads `.env.local`, not `.env.example`.
+creation for operational use. This Cafe ID is a stable slug, not a MongoDB
+ObjectId; owner login resolves the cafe from the globally unique owner email.
+ObjectIds remain internal database identifiers. The bootstrap command reads
+`.env.local`, not `.env.example`.
 
 The protected owner workspace is at `/console/owner`.
 
