@@ -65,6 +65,19 @@ The WhatsApp OTP template must include one text parameter in its body for the
 six-digit code. Owner sign-in fails closed when Redis or WhatsApp configuration
 is unavailable.
 
+## Menu management
+
+Owners can manage tenant-wide categories and menu items at
+`/console/owner/menu`. Archiving a category or item hides it from public menus
+without deleting historical references. Managers can view the menu and update
+availability or a price override only for their assigned outlets. Tenant and
+outlet IDs are derived or checked on the server and are never trusted from
+client-supplied tenant scope.
+
+Item prices are stored in integer minor units. Menu updates are available
+through the owner menu console; the public QR menu remains available at
+`GET /api/public/menu/{qrToken}`.
+
 ## Customer accounts
 
 Customers can sign in or create an account with Google, or use email and
@@ -109,6 +122,4 @@ The app follows the operating system color preference by default. Set
 override it. Components should use the mapped Tailwind color utilities rather
 than hard-coded color values.
 
-Public QR menu data is available at `GET /api/public/menu/{qrToken}`. Owner
-authentication is in place; menu editing routes will be added next and must
-enforce tenant and outlet scopes server-side.
+Public QR menu data is available at `GET /api/public/menu/{qrToken}`.

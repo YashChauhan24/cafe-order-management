@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 
 import { ACCESS_COOKIE } from "@/lib/auth/constants";
 import { authorizeConsoleToken } from "@/lib/auth/authorization";
@@ -50,9 +51,15 @@ async function OwnerWorkspace() {
             Welcome to your cafe console
           </h1>
           <p className="mt-4 max-w-2xl leading-7 text-muted">
-            Your account is securely signed in. Menu and outlet management are
-            the next workspace features.
+            Your account is securely signed in. Manage the cafe menu and
+            outlet-specific availability from your workspace.
           </p>
+          <Link
+            href="/console/owner/menu"
+            className="mt-7 inline-flex rounded-lg bg-primary px-5 py-3 font-semibold text-primary-foreground hover:opacity-90"
+          >
+            Manage menu
+          </Link>
         </section>
       </div>
     </main>

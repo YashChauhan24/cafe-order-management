@@ -3,6 +3,8 @@ import "server-only";
 import { Types } from "mongoose";
 
 import type { StaffRole } from "@/lib/models/staff-user";
+import { ACCESS_COOKIE } from "@/lib/auth/constants";
+import { getCookie } from "@/lib/auth/cookies";
 import { AuthSession } from "@/lib/models/auth-session";
 import { StaffUser } from "@/lib/models/staff-user";
 import { connectToDatabase } from "@/lib/mongodb";
@@ -69,4 +71,14 @@ export async function authorizeConsoleToken(
     role: staffUser.role,
     outletIds: staffUser.outletIds,
   };
+}
+
+export function authorizeConsoleRequest(
+  request: Request,
+  allowedRoles: readonly StaffRole[],
+): Promise<AuthenticatedStaff | null> {
+  return authorizeConsoleToken(
+    getCookie(request.headers.get("cookie"), ACCESS_COOKIE),
+    allowedRoles,
+  );
 }
