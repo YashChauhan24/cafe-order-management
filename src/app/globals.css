@@ -12,6 +12,8 @@
   --primary-foreground: light-dark(#fffaf4, #281c14);
   --accent: light-dark(#99541b, #e6ad68);
   --accent-subtle: light-dark(#f6e8d5, #392a1e);
+  --success: light-dark(#2f7b50, #78c99a);
+  --danger: light-dark(#a93a36, #f08b82);
   --header-background: light-dark(#efe5d8, #221b16);
   --header-foreground: light-dark(#39281e, #f2e9df);
   --header-border: light-dark(#ddcbb9, #47382d);
@@ -30,6 +32,8 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-accent: var(--accent);
   --color-accent-subtle: var(--accent-subtle);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
   --color-header-background: var(--header-background);
   --color-header-foreground: var(--header-foreground);
   --color-header-border: var(--header-border);
@@ -49,4 +53,27 @@ body {
   background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-family-sans);
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  .print-qr-card,
+  .print-qr-card * {
+    visibility: visible !important;
+  }
+
+  .print-qr-card {
+    position: absolute !important;
+    inset: 0;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 100vh;
+    border: 0 !important;
+    color: #000 !important;
+  }
 }

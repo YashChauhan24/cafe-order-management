@@ -4,7 +4,7 @@ import { authorizeConsoleRequest } from "@/lib/auth/authorization";
 import { isSameOrigin } from "@/lib/auth/origin";
 import { MenuItem } from "@/lib/models/menu-item";
 import { OutletItemState } from "@/lib/models/outlet-item-state";
-import { findAuthorizedOutlet } from "@/lib/repositories/owner-menu";
+import { findAuthorizedOutlet } from "@/lib/repositories/staff-outlets";
 import { withOutletScope, withTenantScope } from "@/lib/repositories/tenant-scope";
 import {
   objectIdSchema,

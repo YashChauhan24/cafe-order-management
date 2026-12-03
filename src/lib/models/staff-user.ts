@@ -10,23 +10,11 @@ export type StaffUserRecord = {
   email?: string;
   passwordHash?: string;
   pinHash?: string;
-  mfa?: {
-    method: "whatsapp";
-    phone: string;
-  };
   active: boolean;
   failedAttempts: number;
   lockedUntil?: Date | null;
   lastLoginAt?: Date | null;
 };
-
-const mfaSchema = new Schema(
-  {
-    method: { type: String, enum: ["whatsapp"] },
-    phone: { type: String, trim: true, match: /^\+[1-9]\d{7,14}$/ },
-  },
-  { _id: false },
-);
 
 const staffUserSchema = new Schema<StaffUserRecord>(
   {
@@ -48,7 +36,6 @@ const staffUserSchema = new Schema<StaffUserRecord>(
     email: { type: String, lowercase: true, trim: true },
     passwordHash: { type: String, select: false },
     pinHash: { type: String, select: false },
-    mfa: { type: mfaSchema },
     active: { type: Boolean, default: true },
     failedAttempts: { type: Number, min: 0, default: 0 },
     lockedUntil: { type: Date, default: null },

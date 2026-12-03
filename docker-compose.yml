@@ -27,7 +27,7 @@ services:
       - --quiet
       - --eval
       - "try { rs.status() } catch (error) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] }) }"
-      - localhost:27017/admin
+      - mongo:27017/admin
 
   redis:
     image: redis:7-alpine

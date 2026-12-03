@@ -9,13 +9,6 @@ export class AuthHttpError extends Error {
   }
 }
 
-export class WhatsAppDeliveryError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "WhatsAppDeliveryError";
-  }
-}
-
 export class EmailDeliveryError extends Error {
   constructor(message: string) {
     super(message);

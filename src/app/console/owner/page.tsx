@@ -60,6 +60,18 @@ async function OwnerWorkspace() {
           >
             Manage menu
           </Link>
+          <Link
+            href="/console/owner/tables"
+            className="ml-3 mt-7 inline-flex rounded-lg border border-border px-5 py-3 font-semibold hover:bg-surface"
+          >
+            Manage tables and QR codes
+          </Link>
+          <Link
+            href="/console/orders"
+            className="ml-3 mt-7 inline-flex rounded-lg border border-border px-5 py-3 font-semibold hover:bg-surface"
+          >
+            View order queue
+          </Link>
         </section>
       </div>
     </main>

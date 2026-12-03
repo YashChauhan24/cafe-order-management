@@ -44,26 +44,35 @@ data, run `docker compose down -v`.
 
 ## Owner access
 
-Owner and manager sign-in uses an email/password followed by a WhatsApp
-verification code. Set `AUTH_JWT_SECRET` to at least 32 random bytes; it is
-also used for customer sessions and verification-token hashing. Configure the
-WhatsApp Cloud API and approved OTP template values in `.env.local`.
+Owner and manager sign-in uses an email/password followed by a verification
+code sent to the registered email through Resend. Set `AUTH_JWT_SECRET` to at
+least 32 random bytes; it is also used for customer sessions and
+verification-token hashing. Configure `RESEND_API_KEY` and
+`RESEND_FROM_EMAIL` in `.env.local` with a verified sender.
 
 To create the first tenant, its main outlet, and its owner account:
 
-1. Fill in the temporary `BOOTSTRAP_*` values in `.env.local`. Use a unique
-   tenant slug, a valid E.164 phone number, and a password of at least 12
+1. Fill in the temporary `BOOTSTRAP_TENANT_NAME`, `BOOTSTRAP_OWNER_NAME`,
+   `BOOTSTRAP_OWNER_EMAIL`, and `BOOTSTRAP_OWNER_PASSWORD` values in
+   `.env.local`. Use a valid owner email address and a password of at least 12
    characters.
 2. Run `npm run bootstrap:owner`.
 3. Remove the `BOOTSTRAP_*` values from `.env.local`.
 
-The script will not overwrite an existing tenant or owner. Visit
-`/console/login` to sign in; the protected owner workspace is at
-`/console/owner`.
+The backend generates a unique, URL-safe Cafe ID from the cafe name and appends
+a number if that slug is already taken. It prints the generated ID after
+creation; use it at `/console/login`. This Cafe ID is a stable slug, not a
+MongoDB ObjectId. ObjectIds remain internal database identifiers. The
+bootstrap command reads `.env.local`, not `.env.example`.
 
-The WhatsApp OTP template must include one text parameter in its body for the
-six-digit code. Owner sign-in fails closed when Redis or WhatsApp configuration
-is unavailable.
+The protected owner workspace is at `/console/owner`.
+
+Keep actual connection strings, owner emails, phone numbers, and passwords in
+the ignored `.env.local` file, never in `.env.example`. The example file only
+documents variable names and safe setup guidance.
+
+Owner sign-in codes expire after five minutes. Owner sign-in fails closed when
+Redis or email delivery is unavailable.
 
 ## Menu management
 
@@ -74,9 +83,21 @@ availability or a price override only for their assigned outlets. Tenant and
 outlet IDs are derived or checked on the server and are never trusted from
 client-supplied tenant scope.
 
+Owners and managers can create tables and print table-specific QR codes at
+`/console/owner/tables`. Archiving a table disables its QR link; rotating a
+code immediately invalidates the previously printed link.
+
 Item prices are stored in integer minor units. Menu updates are available
 through the owner menu console; the public QR menu remains available at
 `GET /api/public/menu/{qrToken}`.
+
+Guests can browse the QR menu and place pay-at-counter orders without creating
+an account. Order requests use server-recalculated prices and an
+`Idempotency-Key`; guests receive an unguessable status-tracking link. Online
+payments are not implemented yet. Owners and managers can review active orders
+at `/console/orders` and advance each order through its valid service statuses;
+managers only see their assigned outlets. The guest tracking page reflects
+those updates automatically.
 
 ## Customer accounts
 

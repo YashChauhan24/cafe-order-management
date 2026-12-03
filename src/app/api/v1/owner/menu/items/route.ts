@@ -5,7 +5,7 @@ import { isSameOrigin } from "@/lib/auth/origin";
 import { MenuCategory } from "@/lib/models/menu-category";
 import { MenuItem } from "@/lib/models/menu-item";
 import { OutletItemState } from "@/lib/models/outlet-item-state";
-import { findAuthorizedOutlet } from "@/lib/repositories/owner-menu";
+import { findAuthorizedOutlet } from "@/lib/repositories/staff-outlets";
 import { withTenantScope } from "@/lib/repositories/tenant-scope";
 import { menuItemCreateSchema } from "@/lib/validation/menu";
 

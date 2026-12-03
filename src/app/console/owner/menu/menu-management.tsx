@@ -291,12 +291,20 @@ export default function MenuManagement() {
             </Link>
             <p className="mt-1 text-xs text-muted">Menu management</p>
           </div>
-          <Link
-            href="/console/owner"
-            className="rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-surface"
-          >
-            Back to workspace
-          </Link>
+          <nav className="flex gap-2">
+            <Link
+              href="/console/owner/tables"
+              className="rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-surface"
+            >
+              Table QR codes
+            </Link>
+            <Link
+              href="/console/owner"
+              className="rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-surface"
+            >
+              Back to workspace
+            </Link>
+          </nav>
         </header>
 
         <section className="py-10">

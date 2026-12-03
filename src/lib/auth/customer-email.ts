@@ -1,19 +1,34 @@
 import { EmailDeliveryError } from "./errors";
 
-type CustomerEmailConfig = {
+type ResendConfig = {
   apiKey: string;
   from: string;
+};
+
+type CustomerEmailConfig = ResendConfig & {
   baseUrl: string;
 };
 
-function getCustomerEmailConfig(): CustomerEmailConfig {
+function getResendConfig(): ResendConfig {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const from = process.env.RESEND_FROM_EMAIL?.trim();
+
+  if (!apiKey || !from) {
+    throw new EmailDeliveryError(
+      "RESEND_API_KEY and RESEND_FROM_EMAIL are required",
+    );
+  }
+
+  return { apiKey, from };
+}
+
+function getCustomerEmailConfig(): CustomerEmailConfig {
+  const resendConfig = getResendConfig();
   const configuredBaseUrl = process.env.APP_BASE_URL?.trim();
 
-  if (!apiKey || !from || !configuredBaseUrl) {
+  if (!configuredBaseUrl) {
     throw new EmailDeliveryError(
-      "RESEND_API_KEY, RESEND_FROM_EMAIL, and APP_BASE_URL are required",
+      "APP_BASE_URL is required",
     );
   }
 
@@ -38,7 +53,7 @@ function getCustomerEmailConfig(): CustomerEmailConfig {
     );
   }
 
-  return { apiKey, from, baseUrl: baseUrl.origin };
+  return { ...resendConfig, baseUrl: baseUrl.origin };
 }
 
 export async function sendCustomerVerificationEmail(
@@ -77,6 +92,41 @@ export async function sendCustomerVerificationEmail(
   if (!response.ok) {
     throw new EmailDeliveryError(
       `Customer verification email failed with status ${response.status}`,
+    );
+  }
+}
+
+export async function sendOwnerLoginCodeEmail(
+  email: string,
+  code: string,
+): Promise<void> {
+  const { apiKey, from } = getResendConfig();
+
+  let response: Response;
+  try {
+    response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [email],
+        subject: "Your Cafe Ops sign-in code",
+        text: `Your owner sign-in verification code is ${code}. It expires in 5 minutes. If you did not request this code, you can ignore this email.`,
+        html: `<p>Your owner sign-in verification code is <strong>${code}</strong>.</p><p>It expires in 5 minutes. If you did not request this code, you can ignore this email.</p>`,
+      }),
+      signal: AbortSignal.timeout(10000),
+      cache: "no-store",
+    });
+  } catch {
+    throw new EmailDeliveryError("Owner sign-in code email could not be sent");
+  }
+
+  if (!response.ok) {
+    throw new EmailDeliveryError(
+      `Owner sign-in code email failed with status ${response.status}`,
     );
   }
 }

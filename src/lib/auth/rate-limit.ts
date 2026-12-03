@@ -1,6 +1,9 @@
 import { RateLimiterRedis, RateLimiterRes } from "rate-limiter-flexible";
 
-import { getRateLimitRedisConnection } from "@/lib/redis";
+import {
+  getRateLimitRedisConnection,
+  waitForRateLimitRedisReady,
+} from "@/lib/redis";
 import { AuthHttpError } from "./errors";
 
 type AuthRateLimitKind =
@@ -8,7 +11,8 @@ type AuthRateLimitKind =
   | "owner-otp-verify"
   | "customer-password-login"
   | "customer-password-register"
-  | "customer-verification-resend";
+  | "customer-verification-resend"
+  | "guest-order-create";
 
 const limiterSettings: Record<
   AuthRateLimitKind,
@@ -39,6 +43,11 @@ const limiterSettings: Record<
     points: 3,
     duration: 60 * 60,
   },
+  "guest-order-create": {
+    keyPrefix: "cafe_guest_order_create",
+    points: 30,
+    duration: 10 * 60,
+  },
 };
 
 const limiters: Partial<Record<AuthRateLimitKind, RateLimiterRedis>> = {};
@@ -56,6 +65,7 @@ export async function consumeAuthRateLimit(
   key: string,
 ): Promise<void> {
   try {
+    await waitForRateLimitRedisReady();
     await getLimiter(kind).consume(key);
   } catch (error) {
     if (error instanceof RateLimiterRes) {

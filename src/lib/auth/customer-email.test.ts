@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { sendCustomerVerificationEmail } from "./customer-email";
+import {
+  sendCustomerVerificationEmail,
+  sendOwnerLoginCodeEmail,
+} from "./customer-email";
 
 const originalEnvironment = {
   APP_BASE_URL: process.env.APP_BASE_URL,
@@ -68,5 +71,49 @@ describe("customer email verification delivery", () => {
     await expect(
       sendCustomerVerificationEmail("customer@example.com", "token_value"),
     ).rejects.toThrow("Customer verification email failed with status 401");
+  });
+});
+
+describe("owner sign-in email delivery", () => {
+  it("sends a sign-in code through Resend without requiring the app base URL", async () => {
+    delete process.env.APP_BASE_URL;
+    process.env.RESEND_API_KEY = "test-resend-key";
+    process.env.RESEND_FROM_EMAIL = "Cafe Ops <noreply@example.com>";
+
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await sendOwnerLoginCodeEmail("owner@example.com", "123456");
+
+    const request = fetchMock.mock.calls[0];
+    expect(request?.[0]).toBe("https://api.resend.com/emails");
+    const payload = JSON.parse(String(request?.[1]?.body)) as {
+      to: string[];
+      subject: string;
+      text: string;
+      html: string;
+    };
+    expect(payload.to).toEqual(["owner@example.com"]);
+    expect(payload.subject).toContain("sign-in code");
+    expect(payload.text).toContain("123456");
+    expect(payload.html).toContain("123456");
+  });
+
+  it("reports failed owner-code delivery", async () => {
+    process.env.RESEND_API_KEY = "test-resend-key";
+    process.env.RESEND_FROM_EMAIL = "Cafe Ops <noreply@example.com>";
+
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(new Response(null, { status: 401 })),
+    );
+
+    await expect(
+      sendOwnerLoginCodeEmail("owner@example.com", "123456"),
+    ).rejects.toThrow("Owner sign-in code email failed with status 401");
   });
 });

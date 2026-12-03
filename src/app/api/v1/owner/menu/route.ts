@@ -114,5 +114,7 @@ export async function GET(request: Request) {
     throw new Error("Menu data did not match the owner menu response contract");
   }
 
-  return Response.json(result.data);
+  return Response.json(result.data, {
+    headers: { "Cache-Control": "no-store" },
+  });
 }

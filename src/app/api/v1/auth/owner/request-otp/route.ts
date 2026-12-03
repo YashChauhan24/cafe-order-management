@@ -3,11 +3,11 @@ import { verify } from "@node-rs/argon2";
 import { z } from "zod";
 
 import { OWNER_ROLES, OTP_TTL_SECONDS } from "@/lib/auth/constants";
-import { AuthHttpError, WhatsAppDeliveryError } from "@/lib/auth/errors";
+import { AuthHttpError, EmailDeliveryError } from "@/lib/auth/errors";
 import { isSameOrigin } from "@/lib/auth/origin";
 import { consumeOtpLimit } from "@/lib/auth/rate-limit";
 import { hashAuthValue } from "@/lib/auth/tokens";
-import { sendOwnerLoginCode } from "@/lib/auth/whatsapp";
+import { sendOwnerLoginCodeEmail } from "@/lib/auth/customer-email";
 import { OtpRequest } from "@/lib/models/otp-request";
 import { StaffUser } from "@/lib/models/staff-user";
 import { Tenant } from "@/lib/models/tenant";
@@ -33,7 +33,7 @@ function errorResponse(error: unknown): Response {
     );
   }
 
-  if (error instanceof WhatsAppDeliveryError) {
+  if (error instanceof EmailDeliveryError) {
     return Response.json(
       { error: "Could not send the sign-in code. Try again later." },
       { status: 503 },
@@ -119,10 +119,10 @@ export async function POST(request: Request) {
       throw new AuthHttpError(401, "Invalid email or password");
     }
 
-    if (!user.mfa?.phone) {
+    if (!user.email) {
       throw new AuthHttpError(
         409,
-        "Owner WhatsApp number is not configured",
+        "Owner email address is not configured",
       );
     }
 
@@ -139,7 +139,7 @@ export async function POST(request: Request) {
     });
 
     try {
-      await sendOwnerLoginCode(user.mfa.phone, code);
+      await sendOwnerLoginCodeEmail(user.email, code);
     } catch (error) {
       await OtpRequest.deleteOne({
         _id: challenge._id,

@@ -136,7 +136,7 @@ export default function LoginForm() {
       ) : (
         <>
           <label className="block space-y-2 text-sm font-medium">
-            WhatsApp verification code
+            Email verification code
             <input
               autoComplete="one-time-code"
               className="w-full rounded-lg border border-border bg-background px-3 py-2.5 font-normal tracking-[0.3em] outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"

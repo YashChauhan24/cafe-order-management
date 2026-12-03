@@ -45,6 +45,7 @@ export type PublicMenu = {
     name: string;
     currency: string;
     orderingPaused: boolean;
+    payAtCounter: boolean;
   };
   table: { label: string };
   categories: Array<{
@@ -84,7 +85,7 @@ export async function findPublicMenuByQrToken(
       { _id: table.outletId },
     ),
   )
-    .select("name currency orderingPaused")
+    .select("name currency orderingPaused settings.payAtCounter")
     .lean()
     .exec();
   if (!outlet) {
@@ -136,18 +137,18 @@ export async function findPublicMenuByQrToken(
     categoryItems.push({
       id: item._id.toString(),
       name: item.name,
-      description: item.description,
+      description: item.description ?? "",
       imageUrl: item.imageUrl ?? null,
       isVeg: item.isVeg,
       priceMinor: state?.priceOverrideMinor ?? item.basePriceMinor,
       available: state?.available ?? true,
       unavailableOptionIds: state?.unavailableOptionIds ?? [],
-      variants: item.variants.map(({ id, name, priceMinor }) => ({
+      variants: (item.variants ?? []).map(({ id, name, priceMinor }) => ({
         id,
         name,
         priceMinor,
       })),
-      modifierGroups: item.modifierGroups.map(
+      modifierGroups: (item.modifierGroups ?? []).map(
         ({ id, name, min, max, options }) => ({
           id,
           name,
@@ -179,6 +180,7 @@ export async function findPublicMenuByQrToken(
       name: outlet.name,
       currency: outlet.currency,
       orderingPaused: outlet.orderingPaused,
+      payAtCounter: outlet.settings?.payAtCounter ?? true,
     },
     table: { label: table.label },
     categories: categories.map((category) => ({

@@ -12,7 +12,7 @@ export default function OwnerLoginPage() {
         </h1>
         <p className="mt-2 text-sm leading-6 text-muted">
           Sign in with your cafe account. We&apos;ll send a verification code
-          to your registered WhatsApp number.
+          to your registered email address.
         </p>
         <LoginForm />
       </section>

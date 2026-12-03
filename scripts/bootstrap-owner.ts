@@ -4,6 +4,7 @@ import { hashPassword } from "../src/lib/auth/passwords";
 import { Outlet } from "../src/lib/models/outlet";
 import { StaffUser } from "../src/lib/models/staff-user";
 import { Tenant } from "../src/lib/models/tenant";
+import { generateUniqueCafeSlug } from "../src/lib/tenants/slug";
 
 function requiredValue(name: string, trim = true): string {
   const rawValue = process.env[name];
@@ -16,20 +17,12 @@ function requiredValue(name: string, trim = true): string {
 async function bootstrapOwner(): Promise<void> {
   const mongoUri = requiredValue("MONGODB_URI");
   const tenantName = requiredValue("BOOTSTRAP_TENANT_NAME");
-  const tenantSlug = requiredValue("BOOTSTRAP_TENANT_SLUG").toLowerCase();
   const ownerName = requiredValue("BOOTSTRAP_OWNER_NAME");
   const ownerEmail = requiredValue("BOOTSTRAP_OWNER_EMAIL").toLowerCase();
-  const ownerPhone = requiredValue("BOOTSTRAP_OWNER_PHONE");
   const ownerPassword = requiredValue("BOOTSTRAP_OWNER_PASSWORD", false);
 
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(tenantSlug)) {
-    throw new Error("BOOTSTRAP_TENANT_SLUG must be a lowercase URL-safe slug");
-  }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)) {
     throw new Error("BOOTSTRAP_OWNER_EMAIL must be a valid email address");
-  }
-  if (!/^\+[1-9]\d{7,14}$/.test(ownerPhone)) {
-    throw new Error("BOOTSTRAP_OWNER_PHONE must use E.164 format");
   }
   if (ownerPassword.length < 12 || ownerPassword.length > 1024) {
     throw new Error(
@@ -39,6 +32,9 @@ async function bootstrapOwner(): Promise<void> {
 
   const passwordHash = await hashPassword(ownerPassword);
   await mongoose.connect(mongoUri);
+  const tenantSlug = await generateUniqueCafeSlug(tenantName, async (slug) =>
+    Boolean(await Tenant.exists({ slug })),
+  );
 
   const session = await mongoose.startSession();
   try {
@@ -67,7 +63,6 @@ async function bootstrapOwner(): Promise<void> {
             role: "owner",
             outletIds: [outlet._id],
             passwordHash,
-            mfa: { method: "whatsapp", phone: ownerPhone },
             active: true,
           },
         ],
@@ -78,7 +73,9 @@ async function bootstrapOwner(): Promise<void> {
     await session.endSession();
   }
 
-  console.info("Tenant, main outlet, and owner account created successfully.");
+  console.info(
+    `Tenant, main outlet, and owner account created successfully. Cafe ID: ${tenantSlug}`,
+  );
 }
 
 bootstrapOwner()
