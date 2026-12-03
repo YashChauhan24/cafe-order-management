@@ -42,11 +42,51 @@ A cafe ordering and operations platform built with Next.js, TypeScript, MongoDB,
 Stop local services with `docker compose down`. To also remove local database
 data, run `docker compose down -v`.
 
+## Owner access
+
+Owner and manager sign-in uses an email/password followed by a WhatsApp
+verification code. Set `AUTH_JWT_SECRET` to at least 32 random bytes; it is
+also used for customer sessions and verification-token hashing. Configure the
+WhatsApp Cloud API and approved OTP template values in `.env.local`.
+
+To create the first tenant, its main outlet, and its owner account:
+
+1. Fill in the temporary `BOOTSTRAP_*` values in `.env.local`. Use a unique
+   tenant slug, a valid E.164 phone number, and a password of at least 12
+   characters.
+2. Run `npm run bootstrap:owner`.
+3. Remove the `BOOTSTRAP_*` values from `.env.local`.
+
+The script will not overwrite an existing tenant or owner. Visit
+`/console/login` to sign in; the protected owner workspace is at
+`/console/owner`.
+
+The WhatsApp OTP template must include one text parameter in its body for the
+six-digit code. Owner sign-in fails closed when Redis or WhatsApp configuration
+is unavailable.
+
+## Customer accounts
+
+Customers can sign in or create an account with Google, or use email and
+password. New Google accounts are created on the first verified Google sign-in.
+Email/password accounts must verify their email before signing in; passwords
+are hashed with Argon2.
+
+For Google sign-in, configure a Google OAuth web client and add the exact
+callback URL from `GOOGLE_OAUTH_REDIRECT_URI` to its authorized redirect URIs.
+For email verification, configure a Resend API key and a verified sender
+address. Set `APP_BASE_URL` to the app's origin; use HTTPS in production.
+
+Customer profiles are global and never ask for a cafe ID. Cafe/outlet context
+comes from the cafe menu or QR code, not from customer login. Password reset is
+not included yet.
+
 ## Quality checks
 
 ```sh
 npm run lint
 npm run typecheck
+npm test
 npm run build
 ```
 
@@ -54,6 +94,12 @@ npm run build
 
 - `src/app/` — Next.js App Router application
 - `src/app/globals.css` — shared color and typography tokens for light and dark themes
+- `src/lib/models/` — tenant, outlet, table, menu, and outlet-availability schemas
+- `src/lib/repositories/` — tenant-scoped data access and public QR menu reads
+- `src/lib/auth/` — owner/manager session, OTP, and authorization helpers
+- `src/lib/models/customer.ts` — global customer profiles (not cafe-scoped)
+- `src/lib/models/customer-email-verification.ts` — one-time email verification tokens
+- `scripts/bootstrap-owner.ts` — one-time first tenant and owner setup
 - `src/lib/mongodb.ts` — cached Mongoose connection
 - `src/lib/redis.ts` — shared Redis connection for server-side work
 - `docker-compose.yml` — local MongoDB replica set and Redis
@@ -63,4 +109,6 @@ The app follows the operating system color preference by default. Set
 override it. Components should use the mapped Tailwind color utilities rather
 than hard-coded color values.
 
-Business models and workflows will be added in the next development phase.
+Public QR menu data is available at `GET /api/public/menu/{qrToken}`. Owner
+authentication is in place; menu editing routes will be added next and must
+enforce tenant and outlet scopes server-side.

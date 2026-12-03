@@ -50,9 +50,21 @@ export default function Home() {
         </section>
 
         <p className="mt-10 text-sm text-muted">
-          Development foundation is ready. Next up: tenant-scoped data and menu
-          management.
+          Tenant-scoped menu data and QR-based public reads are in place. Owner
+          sign-in is ready for the first owner account.
         </p>
+        <a
+          className="mt-5 inline-flex rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+          href="/console/login"
+        >
+          Owner sign in
+        </a>
+        <a
+          className="ml-3 mt-5 inline-flex rounded-lg border border-border px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-surface"
+          href="/account/login"
+        >
+          Customer account
+        </a>
       </div>
     </main>
   );
